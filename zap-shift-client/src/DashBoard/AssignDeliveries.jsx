@@ -1,0 +1,111 @@
+import React from "react";
+import useAuth from "../hooks/UseAuth";
+import { useQuery } from "@tanstack/react-query";
+import useAxiosSecure from "../hooks/UseAxiosSecure";
+import Swal from "sweetalert2";
+
+const AssignDeliveries = () => {
+  const { user } = useAuth();
+  const axiosSecure = useAxiosSecure();
+  const { data: parcels = [], refetch } = useQuery({
+    queryKey: ["parcels", user.email, "driver_assigned"],
+    queryFn: async () => {
+      const res = await axiosSecure.get(
+        `/parcel/riders?riderEmail=${user?.email}&deliveryStatus=driver_assigned`
+      );
+      return res.data;
+    },
+  });
+
+  const handleDeliveryStatusUpdate = (parcel, status) => {
+    const statusInfo = {
+      deliveryStatus: status,
+      riderId: parcel.riderId,
+      trackingId: parcel.trackingId,
+    };
+    let message = `Parcel Status is updated with ${status
+      .split("_")
+      .join(" ")}`;
+
+    axiosSecure
+      .patch(`/parcels/${parcel._id}/status`, statusInfo)
+      .then((res) => {
+        if (res.data.modifiedCount) {
+          refetch();
+          Swal.fire({
+            position: "top-middle",
+            icon: "success",
+            title: message,
+            showConfirmButton: false,
+            timer: 1500,
+          });
+        }
+      });
+  };
+  return (
+    <div>
+      <h2 className="text-4xl">Parcel Pending Length : {parcels.length}</h2>
+      <div className="overflow-x-auto">
+        <table className="table table-zebra">
+          {/* head */}
+          <thead>
+            <tr>
+              <th></th>
+              <th>Name</th>
+              <th>Confirm</th>
+              <th>Other Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {parcels.map((parcel, idx) => (
+              <tr key={parcel._id}>
+                <th>{idx + 1}</th>
+                <td>{parcel.parcelName}</td>
+                <td>
+                  {parcel.deliveryStatus === "driver_assigned" ? (
+                    <>
+                      <button
+                        onClick={() =>
+                          handleDeliveryStatusUpdate(parcel, "rider_arriving")
+                        }
+                        className="btn btn-primary text-black"
+                      >
+                        Accept
+                      </button>
+                      <button className="btn btn-warning text-black ms-2">
+                        Reject
+                      </button>
+                    </>
+                  ) : (
+                    <span>Accepted</span>
+                  )}
+                </td>
+                <td>
+                  {" "}
+                  <button
+                    onClick={() =>
+                      handleDeliveryStatusUpdate(parcel, "parcel_picked_up")
+                    }
+                    className="btn btn-primary text-black"
+                  >
+                    Mark As Picked Up
+                  </button>
+                  <button
+                    onClick={() =>
+                      handleDeliveryStatusUpdate(parcel, "parcel_delivered")
+                    }
+                    className="btn btn-primary text-black ms-2"
+                  >
+                    Mark As Delivered
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export default AssignDeliveries;
